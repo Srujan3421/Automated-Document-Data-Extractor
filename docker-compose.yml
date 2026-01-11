@@ -1,0 +1,13 @@
+version: '3.8'
+
+services:
+  document-extractor:
+    build: .
+    container_name: document_extractor_app
+    ports:
+      - "8501:8501"
+    volumes:
+      - ./saved_records:/app/saved_records
+    env_file:
+      - .env
+    restart: unless-stopped
