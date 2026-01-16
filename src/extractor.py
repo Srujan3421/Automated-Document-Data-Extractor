@@ -81,20 +81,18 @@ class DocumentExtractor:
         """
         Analyzes text using Llama 3.3 to extract structured data.
         """
-        field_instruction = "Identify and extract all key structured information found in the text (e.g., Name, Email, Phone, Dates, IDs, Summary)."
+        field_instruction = "Analyze the text and extract ALL meaningful structured data into a flat JSON object."
         if custom_fields:
-            field_instruction += f" In addition, MUST extract the following specific fields: {', '.join(custom_fields)}."
+            field_instruction += f" You MUST also extract the following specific fields if present: {', '.join(custom_fields)}."
         
-        json_structure = "Return a flat JSON object with descriptive keys for each extracted item."
+        json_structure = "Return a flat JSON object using descriptive keys based on the text found (e.g., 'Student Name', 'Course', 'Roll No')."
         if custom_fields:
-            json_structure += f" Ensure the following keys are present in the JSON: {custom_fields}."
+            json_structure += f" Ensure parameters like {custom_fields} are included if found."
 
         if self.provider == "gemini":
             return self.analyze_text_gemini(text, custom_fields)
 
         prompt = f"""
-        Extract the following data from the text.
-        
         {field_instruction}
         
         Input Text:
@@ -103,9 +101,10 @@ class DocumentExtractor:
         Instructions:
         1. Return ONLY a valid JSON object.
         2. {json_structure}
-        3. INTELLIGENT MATCHING: Look for synonyms.
+        3. INTELLIGENT MATCHING: Use the actual labels found in the text as keys where possible.
         4. NO PROSE: Output only the JSON object.
-        5. DO NOT include OCR artifacts like 'Page 1' or 'Page x' in keys or values.
+        5. DO NOT hallucinate fields. If a field like 'Amount' or 'Address' is not in the text, DO NOT include it.
+        6. DO NOT include OCR artifacts like 'Page 1' or 'Page x' in keys or values.
         """
 
         try:
@@ -130,13 +129,13 @@ class DocumentExtractor:
         """
         base64_image = self._encode_image(image_bytes)
         
-        field_instruction = "Analyze this image and extract ALL structured data. Pay special attention to: Institute Name, Institute Address, Student Name, Faculty Name, Dates, Amounts, and ID Numbers. Capture every visible field."
+        field_instruction = "Analyze this image and extract ALL structured data visible on the document. Identify text labels and their corresponding values."
         if custom_fields:
-            field_instruction += f" In addition, MUST extract the following specific details: {', '.join(custom_fields)}."
+            field_instruction += f" You MUST also prioritize extracting: {', '.join(custom_fields)}."
         
-        json_structure = "Return a flat JSON object with descriptive keys for each extracted item."
+        json_structure = "Return a flat JSON object. Use keys that exactly match or closely describe the labels seen in the image (e.g., 'Faculty Name', 'Program Director', 'Roll No', 'Valid Upto')."
         if custom_fields:
-            json_structure += f" Ensure the following keys are present in the JSON: {custom_fields}."
+            json_structure += f" Ensure keys for {custom_fields} are present if applicable."
 
         if self.provider == "gemini":
             return self.analyze_image_gemini(image_bytes, custom_fields)
@@ -148,9 +147,10 @@ class DocumentExtractor:
         1. Return ONLY a valid JSON object.
         2. NO PROSE: Do not include any text before or after the JSON.
         3. {json_structure}
-        4. DO NOT hallucinate "Page" markers or include "Page 1", "Page x of y" in the data.
-        5. INTELLIGENT MATCHING: Look for synonyms.
-        6. If a field is not found, set value to null.
+        4. STRICTLY NO HALLUCINATIONS: Do NOT include fields like 'Amounts', 'Address', or 'Dates' unless they are explicitly written on the document.
+        5. DO NOT hallucinate 'Page' markers or include 'Page 1', 'Page x of y' in the data.
+        6. If the document is an ID card, extract Name, ID No, Course, Validity, etc.
+        7. If the document is a Certificate, extract Student Name, Course Name, Signatories (names & titles), Dates, etc.
         """
         
         try:
